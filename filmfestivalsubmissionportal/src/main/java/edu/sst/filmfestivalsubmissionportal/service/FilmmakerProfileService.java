@@ -6,6 +6,7 @@ import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileResponse;
 import edu.sst.filmfestivalsubmissionportal.entity.FilmmakerProfile;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmmakerProfileRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +34,7 @@ public class FilmmakerProfileService {
         p.setEmail(email);
         p.setBio(r.bio());
         p.setTags(cleanTags(r.tags()));
-        return toResponse(repo.save(p));
+        return toResponse(persist(p));
     }
 
     @Transactional(readOnly = true)
@@ -54,7 +55,7 @@ public class FilmmakerProfileService {
         p.setEmail(email);
         p.setBio(r.bio());
         p.setTags(cleanTags(r.tags()));
-        return toResponse(repo.save(p));
+        return toResponse(persist(p));
     }
 
     // PATCH rule: a field that is missing OR explicitly null is left unchanged.
@@ -68,7 +69,7 @@ public class FilmmakerProfileService {
         }
         if (r.bio() != null) p.setBio(r.bio());
         if (r.tags() != null) p.setTags(cleanTags(r.tags()));
-        return toResponse(repo.save(p));
+        return toResponse(persist(p));
     }
 
     @Transactional(readOnly = true)
@@ -90,6 +91,15 @@ public class FilmmakerProfileService {
                 .ifPresent(other -> {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
                 });
+    }
+
+    // The DB unique constraint is the final guard if two requests race past ensureEmailFree.
+    private FilmmakerProfile persist(FilmmakerProfile p) {
+        try {
+            return repo.saveAndFlush(p);
+        } catch (DataIntegrityViolationException ex) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
+        }
     }
 
     static Set<String> cleanTags(Set<String> tags) {

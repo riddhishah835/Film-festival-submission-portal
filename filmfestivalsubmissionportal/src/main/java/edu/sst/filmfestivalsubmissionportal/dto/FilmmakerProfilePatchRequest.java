@@ -7,6 +7,6 @@ import java.util.Set;
 
 public record FilmmakerProfilePatchRequest(
         @Pattern(regexp = ".*\\S.*", message = "must not be blank") String name,
-        @Email String email,
+        @Pattern(regexp = ".*\\S.*", message = "must not be blank") @Email String email,
         String bio,
         Set<@NotBlank String> tags) {}
